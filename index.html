@@ -32,6 +32,7 @@
   <nav class="tabbar" role="tablist" aria-label="Workspace views">
     <button class="tab is-active" id="tab-map" type="button" role="tab" aria-selected="true" aria-controls="panel-map" tabindex="0">Dispatch map</button>
     <button class="tab" id="tab-algo" type="button" role="tab" aria-selected="false" aria-controls="panel-algo" tabindex="-1">Under the hood</button>
+    <button class="tab" id="tab-ada" type="button" role="tab" aria-selected="false" aria-controls="panel-ada" tabindex="-1">ADA workbench</button>
     <button class="tab" id="tab-card" type="button" role="tab" aria-selected="false" aria-controls="panel-card" tabindex="-1">Volunteer card</button>
     <span class="tabbar-note">Zero network. Zero accounts. Deterministic.</span>
   </nav>
@@ -289,6 +290,110 @@
           <p><strong>Compare.</strong> The naive baseline walks requests in arrival order and gives each to the first volunteer with capacity. Every number above is computed from a synthetic neighborhood model, not a field trial.</p>
         </div>
       </div>
+    </section>
+
+    <!-- ===================== ADA WORKBENCH ===================== -->
+    <section class="panel" id="panel-ada" role="tabpanel" aria-labelledby="tab-ada" hidden>
+      <div class="ada-layout">
+        <div class="ada-col">
+          <div class="card">
+            <div class="card-head">
+              <h2>Trip audit across mobility profiles</h2>
+              <span class="head-stat">4 profiles, one trip</span>
+            </div>
+            <div class="access-controls">
+              <label class="mini-field">From
+                <select id="ada-from" aria-label="Trip origin"></select>
+              </label>
+              <label class="mini-field">To
+                <select id="ada-to" aria-label="Trip destination"></select>
+              </label>
+              <label class="mini-field">Preview profile
+                <select id="ada-profile" aria-label="Profile to preview on the strip"></select>
+              </label>
+              <button class="btn btn-primary" id="ada-run" type="button">Audit trip</button>
+            </div>
+            <p class="ada-verdict" id="ada-verdict"></p>
+            <div class="matrix-scroll ada-scroll">
+              <table class="ada-table" id="ada-profiles">
+                <thead>
+                  <tr><th>Profile</th><th>Status</th><th>Distance</th><th>Overhead</th><th>Max grade</th><th>Shade</th><th>Curb barriers</th><th>Benches /km</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p class="fineprint" id="ada-path-note"></p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Grade and shade profile</h2>
+              <span class="head-stat">Shortest vs preview path</span>
+            </div>
+            <div class="strip-wrap" id="ada-strip" aria-label="SVG along-route grade and shade profile"></div>
+            <p class="fineprint">Bars show segment grade against the dashed 5% planning limit; the lower band shows shade cover, dashed amber where a segment is sun-exposed. Red x marks a missing curb cut, a dashed box a closed sidewalk, a blue dot a school corridor.</p>
+          </div>
+        </div>
+
+        <div class="ada-col">
+          <div class="card">
+            <div class="card-head">
+              <h2>Municipal upgrade audit</h2>
+              <span class="head-stat" id="ada-net-stat">-- trips</span>
+            </div>
+            <div class="access-controls">
+              <label class="mini-field">Highlight package
+                <select id="ada-upgrade" aria-label="Upgrade package to highlight"></select>
+              </label>
+            </div>
+            <div class="matrix-scroll ada-scroll">
+              <table class="ada-table" id="ada-upgrades-table">
+                <thead>
+                  <tr><th>Package</th><th>Est. cost</th><th>Trips unlocked</th><th>Detour cut</th><th>Barriers removed</th><th>Per $100k</th><th>Verdict</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p class="fineprint" id="ada-upgrade-note"></p>
+            <p class="fineprint">Planning-model unit rates: $9,500 per curb-ramp pair, $95 per rebuilt sidewalk meter, $650 per shade tree at 15 m spacing, $85,000 per raised crossing with audible signal. Comparison inputs only, not a real-city budget.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Signed audit brief</h2>
+              <span class="head-stat tabular" id="ada-sig">sha256 --</span>
+            </div>
+            <div class="button-row">
+              <button class="btn btn-quiet" id="ada-export-json" type="button">Brief JSON</button>
+              <button class="btn btn-quiet" id="ada-export-csv" type="button">Brief CSV</button>
+              <button class="btn btn-quiet" id="ada-export-md" type="button">Brief Markdown</button>
+              <button class="btn btn-primary" id="ada-share" type="button">Bookmark link</button>
+            </div>
+            <input id="ada-share-link" class="share-link" type="text" readonly aria-label="Bookmarkable workbench link" placeholder="Press Bookmark link to write a #route= hash">
+            <div class="control-block">
+              <label for="ada-verify-input">Verify a pasted brief</label>
+              <textarea id="ada-verify-input" rows="4" spellcheck="false" placeholder="Paste a signed KindRoute ADA brief JSON here"></textarea>
+              <div class="button-row">
+                <button class="btn btn-quiet" id="ada-verify-btn" type="button">Verify signature</button>
+                <button class="btn btn-quiet" id="ada-replay-btn" type="button">Replay figures</button>
+                <button class="btn btn-accent" id="ada-tamper-btn" type="button">Tamper check</button>
+              </div>
+              <div class="verify-result" id="ada-verify-result" hidden></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Self-tests</h2>
+              <span class="head-stat tabular" id="selftest-count">-- / --</span>
+            </div>
+            <p class="fineprint">Runs the shipped engine against brute force and known answers in this tab: Dijkstra optimality, the wheelchair barrier-exclusion invariant, the upgrade non-worsening invariant, CSV escaping, brief tamper detection, the bookmark codec, comparator consistency and the FIPS 180-4 SHA-256 vectors.</p>
+            <button class="btn btn-primary" id="selftest-run" type="button">Run self-tests</button>
+            <ul class="selftest-list" id="selftest-list"></ul>
+          </div>
+        </div>
+      </div>
+      <p class="fineprint ada-disclosure">Twelve named places and seventeen street segments, all synthetic. No real addresses, budgets, field audits or engineering certifications are represented; the 5% wheelchair grade limit is a planning convention used for comparison, not an ADA certification.</p>
     </section>
 
     <!-- ===================== VOLUNTEER CARD ===================== -->

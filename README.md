@@ -27,18 +27,27 @@ assets, it also works with the network disconnected.
 npm test
 ```
 
-This runs `node --test tests/*.test.mjs`: **167 tests, 167 pass, 0 fail, 0
+This runs `node --test tests/*.test.mjs`: **380 tests, 380 pass, 0 fail, 0
 skipped**. The engine, crypto and QR suites contribute 42 tests; the UI,
 offline-hygiene, security and video-contract suite contributes 15 more; the
 Wave 1 revamp suite (map bounds, deadline audit, trace matrices, tamper probes,
 UI hierarchy and print contract) contributes 20 more; the Wave 2 regression
 suite (dual-potential trace invariant, maximum zero matching, brute-force
 optimality edges, segment hit-testing, AES-GCM corruption matrix and layout
-hygiene) contributes 16 more; and the Wave 3 suite (accessible-routing
+hygiene) contributes 16 more; the Wave 3 suite (accessible-routing
 optimality vs brute force over every simple path, the relaxation ladder,
 unreachable diagnostics, dispatch unfulfilled audits, deterministic
-route-proof exports, keyboard contracts, invalid-input handling and
-release-review regressions) contributes 74 more.
+route-proof exports, workbench barrel and package-export contracts, keyboard
+contracts, invalid-input handling and release-review regressions) contributes
+76 more; the ADA workbench suite (mobility-profile metrics, the five upgrade
+packages, idempotence, network-wide audits and the non-worsening invariants)
+contributes 66 more; the integrity suite (FIPS 180-4 SHA-256 vectors, signed
+brief sign/verify/replay, CSV injection safety, bookmark codec hostile cases
+and self-test integration) contributes 58 more; and the workbench-engine and
+coverage sweeps (closed-segment hard semantics, bench deficit and custom
+profile validation, strict-profile Dijkstra optimality against brute force on
+seeded barrier-dense graphs, comparator internals, brief corner cases, codec
+determinism and the markup contract) contribute 87 more.
 
 ## Browser features
 
@@ -68,14 +77,48 @@ release-review regressions) contributes 74 more.
   accepted 2-opt swap with the exact km shaved per reversal.
 - **Accessible street routing lab:** a second routing engine plans a single
   path across an attributed street graph (length, steepness grade, shade
-  coverage, curb ramps, surface class) under a chosen profile. Wheelchair
-  requires curb ramps and grades at or under 8%; shade priority weights
-  covered pavement; fastest only cares about distance. When strict limits
-  leave the destination unreachable, a fixed relaxation ladder lifts one
-  limit at a time and names each lifted constraint on the violating edges;
-  when even the fully relaxed graph cannot connect, the card reports the
-  reachable frontier, the blocked-edge counts and the nearest reachable
-  node to the target.
+  coverage, curb ramps, surface class, benches, closures, crossings) under a
+  chosen profile. Wheelchair requires curb ramps and grades at or under 8%;
+  shade priority weights covered pavement; fastest only cares about distance.
+  When strict limits leave the destination unreachable, a fixed relaxation
+  ladder lifts one limit at a time and names each lifted constraint on the
+  violating edges; when even the fully relaxed graph cannot connect, the card
+  reports the reachable frontier, the blocked-edge counts and the nearest
+  reachable node to the target. Closed sidewalk segments are hard-blocked for
+  every profile and are never reopened by the ladder.
+- **ADA accessibility workbench:** the "ADA workbench" tab audits one trip
+  across four mobility profiles at once (wheelchair zero-step at a strict
+  5% grade cap, walker low-slope with rest-bench weighting, heat-sensitive
+  max-shade, and a distance-only fastest reference), reporting distance
+  overhead in meters, max grade, shade coverage, curb-cut barrier count,
+  benches per kilometer and a barrier-blocked verdict. A twelve-place,
+  seventeen-segment synthetic neighborhood network (including a closed
+  sidewalk, missing curb ramps, an 11% climb and a school corridor) drives
+  the audit; every figure is planning-model output, not a real-city claim.
+- **Municipal upgrade comparator:** baseline network vs five deterministic
+  ADA packages (curb-ramp package, sidewalk gap repair, shade-tree corridor
+  planting, raised crosswalk plus audible signal, and a combined
+  safe-routes-to-school package), scored over all 66 unordered trips with
+  accessible trips unlocked in percentage points, detour reduction in
+  meters, barriers removed per `$100k` of disclosed planning-model unit
+  rates, and an itemized intervention list per package. A self-test proves
+  the non-worsening invariant: no package may break a previously compliant
+  wheelchair trip, raise its cost, reduce routability or deepen the
+  relaxation it needs.
+- **Grade and shade profile strip:** an inline SVG along-route profile draws
+  the shortest path and the accessible path side by side, flagging
+  segments over the planning grade limit, sun-exposed stretches, missing
+  curb cuts, stairs, closures, crossings and school corridors, with a
+  legend and per-lane distance labels.
+- **Signed audit briefs, bookmarks and in-page self-tests:** the workbench
+  exports a SHA-256 signed audit brief (pure-JS digest verified against
+  FIPS 180-4 known-answer vectors) as JSON, CSV or Markdown, with the
+  honest disclosure that the digest is integrity evidence, not an
+  asymmetric signature. Verify, replay and tamper controls recompute every
+  recorded figure in-page, and a `#route=...` URL hash bookmarks the whole
+  workbench state. The self-test panel proves Dijkstra optimality, the
+  wheelchair barrier-exclusion invariant, upgrade non-worsening, CSV
+  escaping, tamper detection and the codec round-trip live in the browser.
 - **Deterministic route-proof export:** Proof JSON downloads a canonical
   route proof (keys sorted at every depth, a 64-bit FNV-1a fingerprint and
   self-checks that recompute totals, capacity and the deadline audit), and
@@ -110,7 +153,13 @@ release-review regressions) contributes 74 more.
 | `src/map-viz.js` | Offline canvas vector map with zoom, pan, keyboard pan, hover and click inspection |
 | `src/accessible-routing.js` | Multi-objective Dijkstra over attributed street graphs with hard limits, a relaxation ladder and unreachable diagnostics |
 | `src/route-proof.js` | Canonical route-proof object, FNV-1a fingerprint, deterministic JSON and CSV export |
-| `src/app.js` | Browser controller, algorithm steppers, tamper proof and encrypted-card flow |
+| `src/sha256.js` | Pure-JS SHA-256 (FIPS 180-4), Uint8Array and hex output, no Web Crypto dependency |
+| `src/ada-comparator.js` | Four ADA mobility profiles, five municipal upgrade packages and OD/network-wide comparators over a synthetic demo network |
+| `src/profile-strip.js` | SVG along-route grade and shade profile strip with barrier, closure and corridor markers |
+| `src/ada-brief.js` | SHA-256 signed ADA audit brief: canonical JSON, CSV and Markdown export, verification and figure replay |
+| `src/routecodec.js` | `#route=` URL-hash bookmark codec with strict validation and hostile-payload rejection |
+| `src/selftest.js` | In-page self-test suite covering solver optimality, hard invariants, escaping, tamper detection and hash vectors |
+| `src/app.js` | Browser controller, algorithm steppers, tamper proof, encrypted-card flow and the ADA workbench wiring |
 | `src/index.js` | Barrel exporting all public APIs |
 | `sw.js` | Scope-limited service worker caching only relative app assets |
 
@@ -163,6 +212,59 @@ request a volunteer could not honestly serve, with ordered reasons such as
 `volunteer-missing-depot`. Feasibility is audited on the closed loop (the
 volunteer returns home), so a stop cannot be listed as served while failing
 its real constraints.
+
+## ADA workbench engine
+
+```js
+import { adaDemoNetwork, compareProfiles, compareNetworks } from './src/ada-comparator.js';
+import { buildAdaBrief, signAdaBrief, verifyAdaBrief } from './src/ada-brief.js';
+
+const trip = compareProfiles(adaDemoNetwork(), 'Home', 'School');
+// trip.rows: one metrics row per mobility profile
+// trip.wheelchairBlocked / trip.blockedReasons / trip.verdict
+
+const audit = compareNetworks(adaDemoNetwork());
+// audit.rows: baseline + one row per upgrade package over 66 trips
+
+const brief = signAdaBrief(buildAdaBrief(adaDemoNetwork(), 'Home', 'School'));
+verifyAdaBrief(brief); // { ok, detail, shaOk, fnvOk }
+```
+
+`ada-comparator.js` declares the four mobility profiles and the five upgrade
+packages as data. `compareProfiles` runs one trip under all four and reports
+per-profile status, distance, detour versus the fastest reference, max grade,
+shade, curb barriers, benches per kilometer and the wheelchair verdict.
+`compareNetworks` scores every package over the full unordered trip set:
+cost at disclosed planning-model unit rates (`$9,500` per curb-ramp pair,
+`$95` per rebuilt sidewalk meter, `$650` per shade tree at 15 m spacing and
+`$85,000` per raised crossing with audible signal), accessible
+trips unlocked in percentage points over the 46.97% compliant baseline,
+detour reduction in meters over the baseline-compliant pool, barriers removed
+per `$100k`, and a deterministic verdict label. Applying an upgrade is pure:
+it returns a cloned graph plus the itemized intervention list, is idempotent,
+and never worsens a compliant wheelchair trip (a suite invariant).
+
+`ada-brief.js` signs a canonicalized audit object with the pure-JS SHA-256
+from `sha256.js` and a FNV-1a fingerprint. `verifyAdaBrief` re-signs the
+payload and compares both digests; `replayAdaBrief` recomputes every recorded
+figure (trip status, verdict, fastest meters, trip counts, per-package costs,
+unlocks, detour and barriers) and reports a per-check ledger. The digest is
+integrity evidence, not an asymmetric signature, and the brief says so.
+
+`routecodec.js` encodes `{ from, to, profile, upgrades }` as a base64url JSON
+`#route=` hash. Decoding validates version, member nodes against the live
+network, profile and upgrade ids against the registries, and rejects
+malformed, oversized or hostile payloads without side effects.
+
+`profile-strip.js` renders a zero-dependency SVG: one lane per path, grade
+bars colored by the planning limit, a shade band with sun-exposed hatching,
+and curb, stair, closure, crossing and school-corridor markers, plus axis
+ticks, lane distances and a legend.
+
+`selftest.js` runs nine checks in the browser (SHA-256 known answers, Dijkstra
+optimality vs brute force, wheelchair barrier exclusion, upgrade
+non-worsening, CSV escaping, brief integrity, codec round-trip, comparator
+consistency and canonical JSON) and reports `{ id, name, pass, detail }` rows.
 
 `buildRouteProof(scenario, dispatch)` packages a dispatch run into a
 self-verifiable object: matching summary, metrics, every route leg, one

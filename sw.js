@@ -3,7 +3,7 @@
  * Caches only relative assets under the app's own /kindroute/ subpath.
  * No external origins, no runtime network fallbacks, no tracking.
  */
-const CACHE = 'kindroute-v5';
+const CACHE = 'kindroute-v6';
 const SCOPE = new URL('./', self.registration.scope).pathname;
 const ASSETS = [
   './',
@@ -20,6 +20,12 @@ const ASSETS = [
   './src/qr-svg.js',
   './src/accessible-routing.js',
   './src/route-proof.js',
+  './src/sha256.js',
+  './src/ada-comparator.js',
+  './src/profile-strip.js',
+  './src/ada-brief.js',
+  './src/routecodec.js',
+  './src/selftest.js',
   './sw.js',
 ];
 

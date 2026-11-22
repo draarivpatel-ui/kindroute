@@ -30,9 +30,23 @@ export const SURFACE_FACTORS = Object.freeze({
 export const CURB_PENALTY_UNITS = 3;
 
 /**
+ * Rest-bench spacing target in grid units. One bench per two units of edge
+ * length (about one per 100 m on the app's 50 m grid) fully clears the bench
+ * deficit term; fewer benches leave a proportional share of it.
+ */
+export const BENCH_SPACING_UNITS = 2;
+
+/** Every soft weight key the cost model understands. */
+export const WEIGHT_KEYS = Object.freeze(['distance', 'grade', 'shade', 'surface', 'curb', 'bench']);
+
+/** Baseline weights for custom profile objects: distance-only, all else zero. */
+const DEFAULT_WEIGHTS = Object.freeze({ distance: 1, grade: 0, shade: 0, surface: 0, curb: 0, bench: 0 });
+
+/**
  * Built-in routing profiles. `weights` feed the soft multi-objective cost:
  *   edgeCost = length * (wDistance + wGrade * gradePct / 10
- *              + wShade * (1 - shadePct / 100) + wSurface * (surfaceFactor - 1))
+ *              + wShade * (1 - shadePct / 100) + wSurface * (surfaceFactor - 1)
+ *              + wBench * benchDeficit)
  *              + wCurb * (curbRamps ? 0 : CURB_PENALTY_UNITS)
  * `hard` fields prune edges outright before weighting.
  */
@@ -41,25 +55,25 @@ export const ACCESS_PROFILES = Object.freeze({
     id: 'fastest',
     label: 'Fastest',
     hard: Object.freeze({ maxGradePct: Infinity, requireCurbRamps: false, allowStairs: true }),
-    weights: Object.freeze({ distance: 1, grade: 0, shade: 0, surface: 0, curb: 0 }),
+    weights: Object.freeze({ distance: 1, grade: 0, shade: 0, surface: 0, curb: 0, bench: 0 }),
   }),
   pedestrian: Object.freeze({
     id: 'pedestrian',
     label: 'Pedestrian',
     hard: Object.freeze({ maxGradePct: Infinity, requireCurbRamps: false, allowStairs: true }),
-    weights: Object.freeze({ distance: 1, grade: 0.35, shade: 0.5, surface: 0.5, curb: 0.75 }),
+    weights: Object.freeze({ distance: 1, grade: 0.35, shade: 0.5, surface: 0.5, curb: 0.75, bench: 0 }),
   }),
   wheelchair: Object.freeze({
     id: 'wheelchair',
     label: 'Wheelchair',
     hard: Object.freeze({ maxGradePct: 8, requireCurbRamps: true, allowStairs: false }),
-    weights: Object.freeze({ distance: 1, grade: 2.5, shade: 0.25, surface: 1.5, curb: 4 }),
+    weights: Object.freeze({ distance: 1, grade: 2.5, shade: 0.25, surface: 1.5, curb: 4, bench: 0 }),
   }),
   shade: Object.freeze({
     id: 'shade',
     label: 'Shade priority',
     hard: Object.freeze({ maxGradePct: Infinity, requireCurbRamps: false, allowStairs: true }),
-    weights: Object.freeze({ distance: 1, grade: 0.1, shade: 3, surface: 0.25, curb: 0.25 }),
+    weights: Object.freeze({ distance: 1, grade: 0.1, shade: 3, surface: 0.25, curb: 0.25, bench: 0 }),
   }),
 });
 
@@ -76,7 +90,10 @@ export function listAccessProfiles() {
  *   `length` (defaults to Euclidean node distance, must be nonnegative),
  *   `gradePct` (nonnegative), `shadePct` (0 to 100), `curbRamps` (boolean,
  *   default true), `surface` (key of SURFACE_FACTORS, default 'paved'),
- *   `name` (default `${a}-${b}`).
+ *   `benches` (rest-bench count, nonnegative, default 0), `closed` (segment
+ *   closed, hard-blocked for every profile and never relaxed, default
+ *   false), `crossing`, `audibleSignal` and `schoolCorridor` (booleans,
+ *   default false), `name` (default `${a}-${b}`).
  * @returns {object} normalized graph with sorted adjacency for deterministic
  *   scanning. Throws TypeError naming the offending field on bad input.
  */
@@ -121,9 +138,21 @@ export function normalizeGraph(input) {
     if (!Object.prototype.hasOwnProperty.call(SURFACE_FACTORS, surface)) {
       throw new TypeError(`edge ${i} has an unknown surface "${String(surface)}"`);
     }
+    const benches = edge.benches ?? 0;
+    if (!Number.isFinite(benches) || benches < 0) throw new TypeError(`edge ${i} benches must be a nonnegative finite number`);
+    for (const flag of ['closed', 'crossing', 'audibleSignal', 'schoolCorridor']) {
+      if (edge[flag] !== undefined && typeof edge[flag] !== 'boolean') {
+        throw new TypeError(`edge ${i} ${flag} must be a boolean`);
+      }
+    }
     return {
       a, b, aIdx: index.get(a), bIdx: index.get(b), index: i,
       name: edge.name ?? `${a}-${b}`, length, gradePct, shadePct, curbRamps, surface,
+      benches,
+      closed: edge.closed ?? false,
+      crossing: edge.crossing ?? false,
+      audibleSignal: edge.audibleSignal ?? false,
+      schoolCorridor: edge.schoolCorridor ?? false,
     };
   });
 
@@ -139,13 +168,40 @@ export function normalizeGraph(input) {
   return { nodes: normNodes, edges: normEdges, index, adjacency };
 }
 
+function validateWeightEntry(key, value) {
+  if (!WEIGHT_KEYS.includes(key)) throw new TypeError(`unknown weight "${key}"`);
+  if (!Number.isFinite(value) || value < 0) throw new TypeError(`weight ${key} must be a nonnegative finite number`);
+}
+
 function resolveProfile(options) {
-  const base = ACCESS_PROFILES[options.profile ?? 'pedestrian'];
-  if (!base) throw new TypeError(`unknown routing profile "${String(options.profile)}"`);
+  const spec = options.profile ?? 'pedestrian';
+  let base;
+  if (typeof spec === 'string') {
+    base = ACCESS_PROFILES[spec];
+    if (!base) throw new TypeError(`unknown routing profile "${String(spec)}"`);
+    base = { id: base.id, label: base.label, hard: base.hard, weights: base.weights };
+  } else if (spec && typeof spec === 'object') {
+    // A custom profile object carries its own id, hard limits and weights.
+    // Weight keys are validated against WEIGHT_KEYS and missing keys fall
+    // back to DEFAULT_WEIGHTS, so a partial weights object still works.
+    if (typeof spec.id !== 'string' || spec.id.length === 0) {
+      throw new TypeError('a custom profile needs a nonempty string id');
+    }
+    if (!spec.hard || typeof spec.hard !== 'object') throw new TypeError('a custom profile needs a hard limits object');
+    if (!spec.weights || typeof spec.weights !== 'object') throw new TypeError('a custom profile needs a weights object');
+    for (const [key, value] of Object.entries(spec.weights)) validateWeightEntry(key, value);
+    base = {
+      id: spec.id,
+      label: typeof spec.label === 'string' && spec.label.length ? spec.label : spec.id,
+      hard: spec.hard,
+      weights: { ...DEFAULT_WEIGHTS, ...spec.weights },
+    };
+  } else {
+    throw new TypeError(`unknown routing profile "${String(spec)}"`);
+  }
   const weights = { ...base.weights };
   for (const [key, value] of Object.entries(options.weights ?? {})) {
-    if (!(key in weights)) throw new TypeError(`unknown weight "${key}"`);
-    if (!Number.isFinite(value) || value < 0) throw new TypeError(`weight ${key} must be a nonnegative finite number`);
+    validateWeightEntry(key, value);
     weights[key] = value;
   }
   const hard = { ...base.hard, ...(options.hard ?? {}) };
@@ -153,6 +209,16 @@ function resolveProfile(options) {
   if (typeof hard.requireCurbRamps !== 'boolean') throw new TypeError('hard.requireCurbRamps must be a boolean');
   if (typeof hard.allowStairs !== 'boolean') throw new TypeError('hard.allowStairs must be a boolean');
   return { id: base.id, label: base.label, weights, hard };
+}
+
+/**
+ * Rest-bench deficit in [0, 1]: how far an edge falls short of the spacing
+ * target. Zero when benches meet or exceed one per BENCH_SPACING_UNITS of
+ * length, one when the edge has no benches at all.
+ */
+export function benchDeficit(edge) {
+  const target = Math.max(edge.length / BENCH_SPACING_UNITS, 1e-9);
+  return 1 - Math.min(1, (edge.benches ?? 0) / target);
 }
 
 /** Weighted multi-objective cost of one edge under a weight vector. */
@@ -165,6 +231,7 @@ export function edgeCost(edge, weights) {
       + weights.grade * (edge.gradePct / 10)
       + weights.shade * shadeDeficit
       + weights.surface * roughness
+      + (weights.bench ?? 0) * benchDeficit(edge)
     )
     + weights.curb * (edge.curbRamps ? 0 : CURB_PENALTY_UNITS)
   );
@@ -176,6 +243,9 @@ export function edgeBlockedReasons(edge, hard) {
   if (!(edge.gradePct <= hard.maxGradePct + 1e-9)) reasons.push('grade-exceeds-limit');
   if (hard.requireCurbRamps && !edge.curbRamps) reasons.push('missing-curb-ramp');
   if (!hard.allowStairs && edge.surface === 'stairs') reasons.push('stairs-not-allowed');
+  // A closed segment is absent pavement: it blocks every profile and no
+  // relaxation ladder step ever reopens it.
+  if (edge.closed === true) reasons.push('segment-closed');
   return reasons;
 }
 
@@ -303,17 +373,20 @@ function round4(value) {
 }
 
 function zeroBreakdown() {
-  return { distance: 0, gradePenalty: 0, shadePenalty: 0, surfacePenalty: 0, curbPenalty: 0 };
+  return { distance: 0, gradePenalty: 0, shadePenalty: 0, surfacePenalty: 0, curbPenalty: 0, benchPenalty: 0 };
 }
 
 function unreachableResult(graph, source, target, profile, strictUsable) {
   const strictReach = reachableSet(graph, source, strictUsable);
-  const looseReach = reachableSet(graph, source, () => true);
-  const blocked = { grade: 0, curb: 0, stairs: 0 };
+  // "Every limit lifted" still excludes closed segments: relaxation reopens
+  // constraints, never absent pavement.
+  const looseReach = reachableSet(graph, source, (edge) => edge.closed !== true);
+  const blocked = { grade: 0, curb: 0, stairs: 0, closed: 0 };
   for (const edge of graph.edges) {
     if (!(edge.gradePct <= profile.hard.maxGradePct + 1e-9)) blocked.grade += 1;
     if (profile.hard.requireCurbRamps && !edge.curbRamps) blocked.curb += 1;
     if (!profile.hard.allowStairs && edge.surface === 'stairs') blocked.stairs += 1;
+    if (edge.closed === true) blocked.closed += 1;
   }
   let nearest = null;
   let best = Infinity;
@@ -426,6 +499,7 @@ export function findAccessibleRoute(graphInput, fromId, toId, options = {}) {
     breakdown.shadePenalty += edge.length * profile.weights.shade * (1 - edge.shadePct / 100);
     breakdown.surfacePenalty += edge.length * profile.weights.surface * (SURFACE_FACTORS[edge.surface] - 1);
     breakdown.curbPenalty += profile.weights.curb * (edge.curbRamps ? 0 : CURB_PENALTY_UNITS);
+    breakdown.benchPenalty += edge.length * profile.weights.bench * benchDeficit(edge);
   }
   const violations = pathEdges
     .map((edge, i) => ({ edgeIndex: i, name: edge.name, a: edge.a, b: edge.b, reasons: edgeBlockedReasons(edge, profile.hard) }))
@@ -444,6 +518,11 @@ export function findAccessibleRoute(graphInput, fromId, toId, options = {}) {
       shadePct: edge.shadePct,
       curbRamps: edge.curbRamps,
       surface: edge.surface,
+      benches: edge.benches,
+      closed: edge.closed,
+      crossing: edge.crossing,
+      audibleSignal: edge.audibleSignal,
+      schoolCorridor: edge.schoolCorridor,
       cost: round4(edgeCost(edge, profile.weights)),
       violations: edgeBlockedReasons(edge, profile.hard),
     })),
@@ -455,6 +534,7 @@ export function findAccessibleRoute(graphInput, fromId, toId, options = {}) {
       shadePenalty: round4(breakdown.shadePenalty),
       surfacePenalty: round4(breakdown.surfacePenalty),
       curbPenalty: round4(breakdown.curbPenalty),
+      benchPenalty: round4(breakdown.benchPenalty),
     },
     violations,
     relaxedConstraints,
@@ -502,7 +582,7 @@ export function accessDemoGraph() {
 }
 
 export default {
-  ACCESS_PROFILES, SURFACE_FACTORS, CURB_PENALTY_UNITS,
+  ACCESS_PROFILES, SURFACE_FACTORS, CURB_PENALTY_UNITS, BENCH_SPACING_UNITS, WEIGHT_KEYS,
   normalizeGraph, findAccessibleRoute, accessDemoGraph, listAccessProfiles,
-  edgeCost, edgeBlockedReasons,
+  edgeCost, edgeBlockedReasons, benchDeficit,
 };

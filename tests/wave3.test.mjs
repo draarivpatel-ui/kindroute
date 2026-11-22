@@ -182,7 +182,7 @@ test('wheelchair unreachable reports frontier diagnostics and nearest reachable 
   assert.equal(d.strictReachableNodes, 4);
   assert.equal(d.relaxedReachableNodes, 7);
   assert.equal(d.totalNodes, 9);
-  assert.deepEqual(d.blockedEdges, { grade: 3, curb: 1, stairs: 1 });
+  assert.deepEqual(d.blockedEdges, { grade: 3, curb: 1, stairs: 1, closed: 0 });
   assert.equal(d.nearestReachableToTarget.id, 'F');
   assert.equal(d.nearestReachableToTarget.straightLineUnits, 20);
   assert.match(d.hint, /Closest reachable node is F/);
@@ -802,8 +802,8 @@ test('export controls exist and are wired end to end', () => {
 
 test('tabs follow the ARIA roving-tabindex keyboard contract', () => {
   assert.match(HTML, /id="tab-map"[^>]*tabindex="0"/);
-  assert.equal((HTML.match(/class="tab[^"]*"[^>]*tabindex="-1"/g) ?? []).length, 2);
-  assert.match(APP, /const TAB_ORDER = \['map', 'algo', 'card'\]/);
+  assert.equal((HTML.match(/class="tab[^"]*"[^>]*tabindex="-1"/g) ?? []).length, 3);
+  assert.match(APP, /const TAB_ORDER = \['map', 'algo', 'ada', 'card'\]/);
   for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
     assert.ok(APP.includes(`'${key}'`), `tab handler missing ${key}`);
   }
@@ -845,9 +845,10 @@ test('accessible routing lab DOM, controls and render path are wired', () => {
 });
 
 test('service worker caches the new modules under a bumped cache version', () => {
-  assert.match(SW, /const CACHE = 'kindroute-v5'/);
-  assert.ok(SW.includes("'./src/accessible-routing.js'"));
-  assert.ok(SW.includes("'./src/route-proof.js'"));
+  assert.match(SW, /const CACHE = 'kindroute-v6'/);
+  for (const asset of ['./src/accessible-routing.js', './src/route-proof.js', './src/sha256.js', './src/ada-comparator.js', './src/profile-strip.js', './src/ada-brief.js', './src/routecodec.js', './src/selftest.js']) {
+    assert.ok(SW.includes(`'${asset}'`), `service worker is missing ${asset}`);
+  }
 });
 
 test('public barrel exports the new engine and proof modules', async () => {
@@ -857,10 +858,31 @@ test('public barrel exports the new engine and proof modules', async () => {
   }
 });
 
+test('public barrel exports the workbench modules', async () => {
+  const barrel = await import('../src/index.js');
+  for (const name of ['sha256HexSync', 'adaComparator', 'adaDemoNetwork', 'compareProfiles', 'compareNetworks', 'ADA_UPGRADES', 'profileStripSvg', 'adaBrief', 'buildAdaBrief', 'signAdaBrief', 'routecodec', 'encodeRoute', 'decodeRoute', 'selftest', 'selfTestSuite']) {
+    assert.ok(name in barrel, `missing export ${name}`);
+  }
+});
+
 test('package exports map exposes the two new modules', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.exports['./accessible-routing'], './src/accessible-routing.js');
   assert.equal(pkg.exports['./route-proof'], './src/route-proof.js');
+});
+
+test('package exports map exposes every workbench module', () => {
+  const pkg = JSON.parse(read('package.json'));
+  for (const [key, file] of [
+    ['./sha256', './src/sha256.js'],
+    ['./ada-comparator', './src/ada-comparator.js'],
+    ['./profile-strip', './src/profile-strip.js'],
+    ['./ada-brief', './src/ada-brief.js'],
+    ['./routecodec', './src/routecodec.js'],
+    ['./selftest', './src/selftest.js'],
+  ]) {
+    assert.equal(pkg.exports[key], file, `exports.${key}`);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -873,6 +895,8 @@ test('shipped files stay free of em/en dashes, smooth scroll and console calls',
     'src/dispatch.js', 'src/scenarios.js', 'src/hungarian.js',
     'src/crypto-card.js', 'src/qr-svg.js',
     'src/accessible-routing.js', 'src/route-proof.js',
+    'src/sha256.js', 'src/ada-comparator.js', 'src/profile-strip.js',
+    'src/ada-brief.js', 'src/routecodec.js', 'src/selftest.js',
   ];
   for (const rel of files) {
     const text = read(rel);
@@ -904,6 +928,7 @@ test('service worker activate evicts only kindroute-namespaced caches', async ()
     ['kindroute-v3', true],
     ['kindroute-v4', true],
     ['kindroute-v5', true],
+    ['kindroute-v6', true],
     ['other-offline-app', true],
   ]);
   const deleted = [];
@@ -931,9 +956,9 @@ test('service worker activate evicts only kindroute-namespaced caches', async ()
   let pending = null;
   activate({ waitUntil: (promise) => { pending = promise; } });
   await pending;
-  assert.deepEqual(deleted.sort(), ['kindroute-v3', 'kindroute-v4'], 'only stale kindroute caches are evicted');
+  assert.deepEqual(deleted.sort(), ['kindroute-v3', 'kindroute-v4', 'kindroute-v5'], 'only stale kindroute caches are evicted');
   assert.equal(store.has('other-offline-app'), true, 'another app on this origin must survive activation');
-  assert.equal(store.has('kindroute-v5'), true, 'the current cache survives');
+  assert.equal(store.has('kindroute-v6'), true, 'the current cache survives');
 });
 
 test('proof and CSV carry the unified unfulfilled audit on the Oakwood preset', () => {

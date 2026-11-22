@@ -239,7 +239,7 @@ test('every video cue targets an element that exists in the page', () => {
 });
 
 test('mobile grid guards, inline favicon, and in-place scenario mutations stay intact', () => {
-  assert.match(CSS, /@media \(max-width: 860px\)\s*\{[\s\S]*?\.algo-layout,\s*\.card-panel-layout\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
+  assert.match(CSS, /@media \(max-width: 860px\)\s*\{[\s\S]*?\.algo-layout,\s*\.card-panel-layout,\s*\.ada-layout\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
   assert.match(HTML, /<link\s+rel="icon"\s+href="data:image\/svg\+xml,/);
   const appSource = read('src/app.js');
   assert.match(appSource, /function solve\(\{\s*announce = false,\s*resetScenario = false\s*\} = \{\}\)/);

@@ -7,7 +7,7 @@
  * innerHTML. Only the project's own QR SVG renderer produces markup, and its
  * output is derived from numeric module paths with escaped color constants.
  */
-import { runDispatch, SCENARIOS, cloneScenario, injectSurge, hungarian, encryptCard, decryptCard, parseShareFragment, renderQrSvg, twoOpt, distance, TRAVEL_MODES, findAccessibleRoute, accessDemoGraph, routeProofJson, routeSummaryCsv, buildRouteProof } from './index.js';
+import { runDispatch, SCENARIOS, cloneScenario, injectSurge, hungarian, encryptCard, decryptCard, parseShareFragment, renderQrSvg, twoOpt, distance, TRAVEL_MODES, findAccessibleRoute, accessDemoGraph, routeProofJson, routeSummaryCsv, buildRouteProof, adaDemoNetwork, compareProfiles, compareNetworks, getAdaUpgrade, ADA_MOBILITY_PROFILES, ADA_PROFILE_ORDER, listAdaUpgrades, profileStripSvg, buildAdaBrief, signAdaBrief, verifyAdaBrief, replayAdaBrief, adaBriefJson, adaBriefCsv, adaBriefMarkdown, encodeRoute, decodeRoute, selfTestSuite } from './index.js';
 import { createMapViz } from './map-viz.js';
 
 /**
@@ -300,6 +300,287 @@ function runAccessLab() {
   } catch (error) {
     toast(`Route solve failed: ${error.message}`, true);
   }
+}
+
+// ---------------------------------------------------------------------------
+// ADA workbench: profile comparator, upgrade audit, signed brief, self-tests
+// ---------------------------------------------------------------------------
+const ADA_NET = adaDemoNetwork();
+const ADA_NODE_IDS = ADA_NET.nodes.map((n) => n.id);
+
+function adaState() {
+  return {
+    from: $('ada-from').value,
+    to: $('ada-to').value,
+    profile: $('ada-profile').value,
+    upgrades: $('ada-upgrade').value === 'none' ? [] : [$('ada-upgrade').value],
+  };
+}
+
+/** Lazily computed network-wide audit; deterministic so it runs once. */
+function adaNetworks() {
+  if (!state.ada.networks) {
+    state.ada.networks = compareNetworks(ADA_NET);
+  }
+  return state.ada.networks;
+}
+
+/** Signed brief for the current trip, rebuilt whenever the pair changes. */
+function adaBrief() {
+  const key = `${$('ada-from').value}>${$('ada-to').value}`;
+  if (state.ada.briefKey !== key) {
+    state.ada.brief = signAdaBrief(buildAdaBrief(ADA_NET, $('ada-from').value, $('ada-to').value));
+    state.ada.briefKey = key;
+  }
+  return state.ada.brief;
+}
+
+function adaStatusPill(status) {
+  return el('span', `status-pill is-${status}`, status);
+}
+
+function runAdaTrip() {
+  try {
+    const { from, to, profile } = adaState();
+    const comparison = compareProfiles(ADA_NET, from, to);
+    state.ada.comparison = comparison;
+
+    const verdict = $('ada-verdict');
+    verdict.textContent = comparison.wheelchairBlocked && comparison.blockedReasons.length
+      ? `${comparison.verdict} Barriers on the frontier: ${comparison.blockedReasons.join(', ')}.`
+      : comparison.verdict;
+    verdict.className = `ada-verdict is-${comparison.wheelchairBlocked ? (comparison.wheelchairUnreachable ? 'blocked' : 'relaxed') : 'compliant'}`;
+
+    const tbody = $('ada-profiles').tBodies[0];
+    tbody.replaceChildren();
+    for (const row of comparison.rows) {
+      const tr = el('tr');
+      tr.classList.toggle('is-selected', row.profileId === profile);
+      tr.classList.toggle('is-blocked', row.status === 'unreachable');
+      const name = el('td', 'profile-name');
+      name.append(el('strong', null, row.label));
+      name.append(el('div', 'fineprint', row.blurb));
+      tr.append(name);
+      const statusCell = el('td');
+      statusCell.append(adaStatusPill(row.status));
+      tr.append(statusCell);
+      tr.append(el('td', null, row.distanceM === null ? '--' : `${row.distanceM.toFixed(0)} m`));
+      tr.append(el('td', null, row.detourM === null ? '--' : `${row.detourM >= 0 ? '+' : ''}${row.detourM.toFixed(0)} m`));
+      tr.append(el('td', null, row.maxGradePct === null ? '--' : `${row.maxGradePct.toFixed(1)}%`));
+      tr.append(el('td', null, row.shadePct === null ? '--' : `${row.shadePct.toFixed(0)}%`));
+      tr.append(el('td', null, String(row.curbBarriers)));
+      tr.append(el('td', null, row.benchesPerKm === null ? '--' : row.benchesPerKm.toFixed(2)));
+      tbody.append(tr);
+    }
+
+    const wc = comparison.wheelchair;
+    const note = wc.status === 'unreachable'
+      ? `Wheelchair: no route exists at any relaxation level. ${wc.result.diagnostics?.hint ?? ''}`
+      : `Wheelchair path${wc.status === 'relaxed' ? ` (relaxed: ${wc.relaxedConstraints.join(' then ')})` : ''}: ${wc.path.join(' > ')}`;
+    setText('ada-path-note', note);
+
+    renderAdaStrip();
+    setText('ada-sig', 'sha256 ready');
+  } catch (error) {
+    toast(`Trip audit failed: ${error.message}`, true);
+  }
+}
+
+function renderAdaStrip() {
+  const comparison = state.ada.comparison;
+  if (!comparison) return;
+  const wrap = $('ada-strip');
+  wrap.replaceChildren();
+  const fastest = comparison.rows.find((r) => r.profileId === 'ada-fastest');
+  const preview = comparison.rows.find((r) => r.profileId === $('ada-profile').value) ?? comparison.wheelchair;
+  try {
+    const svg = profileStripSvg(fastest, preview, {
+      fastestLabel: 'Shortest path',
+      accessLabel: preview.profileId === 'ada-fastest' ? 'Accessible path' : preview.label,
+      uid: 'ada-strip',
+    });
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    if (doc.querySelector('parsererror')) throw new Error('strip render failed');
+    wrap.append(document.importNode(doc.documentElement, true));
+  } catch (error) {
+    wrap.append(el('p', 'fineprint', `Profile strip unavailable: ${error.message}`));
+  }
+}
+
+function renderAdaUpgrades() {
+  try {
+    const networks = adaNetworks();
+    const selected = $('ada-upgrade').value;
+    setText('ada-net-stat', `${networks.totalTrips} synthetic trips, ${networks.baselineDetourPool} baseline-compliant`);
+    const tbody = $('ada-upgrades-table').tBodies[0];
+    tbody.replaceChildren();
+    const usd = (n) => (n === 0 ? '--' : `$${Math.round(n).toLocaleString('en-US')}`);
+    for (const row of networks.rows) {
+      const tr = el('tr');
+      tr.classList.toggle('is-selected', row.id === selected);
+      tr.append(el('td', 'profile-name', row.label));
+      tr.append(el('td', null, usd(row.costUsd)));
+      tr.append(el('td', null, row.id === 'baseline' ? `${row.profiles['ada-wheelchair'].compliantPct}%` : `+${row.accessibleTripsUnlockedPct} pp`));
+      tr.append(el('td', null, row.id === 'baseline' ? '--' : `${row.detourReductionM.toFixed(0)} m`));
+      tr.append(el('td', null, String(row.barriersRemoved)));
+      tr.append(el('td', null, row.barriersPer100k === null ? '--' : row.barriersPer100k.toFixed(2)));
+      tr.append(el('td', 'profile-name', row.verdict || '--'));
+      tbody.append(tr);
+    }
+    if (selected === 'none') {
+      setText('ada-upgrade-note', 'Baseline network: the reference every package is scored against. Highlight a package to see its itemized interventions.');
+    } else {
+      const row = networks.rows.find((r) => r.id === selected);
+      const items = (row?.interventions ?? []).map((i) => `${i.detail} on ${i.edge} ($${i.costUsd.toLocaleString('en-US')})`);
+      setText('ada-upgrade-note', items.length
+        ? `${row.label}: ${items.join('; ')}. Total $${row.costUsd.toLocaleString('en-US')}.`
+        : `${row?.label ?? selected}: no interventions matched on this network.`);
+    }
+  } catch (error) {
+    toast(`Upgrade audit failed: ${error.message}`, true);
+  }
+}
+
+function exportAdaBrief(format) {
+  const brief = adaBrief();
+  const slug = `${brief.route.from}-${brief.route.to}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const map = {
+    json: [`kindroute-ada-${slug}.json`, adaBriefJson(brief), 'application/json'],
+    csv: [`kindroute-ada-${slug}.csv`, adaBriefCsv(brief), 'text/csv'],
+    md: [`kindroute-ada-${slug}.md`, adaBriefMarkdown(brief), 'text/markdown'],
+  };
+  const [name, text, mime] = map[format];
+  if (downloadText(name, text, mime)) {
+    setText('ada-sig', `sha256 ${brief.signature.sha256.slice(0, 12)}`);
+    $('ada-sig').title = `SHA-256 ${brief.signature.sha256}`;
+    toast(`Signed ADA brief (${format.toUpperCase()}) downloaded`);
+  }
+}
+
+function writeAdaBookmark() {
+  const bookmark = encodeRoute(adaState(), { nodeIds: ADA_NODE_IDS });
+  history.replaceState(null, '', bookmark);
+  lastProcessedHash = location.hash;
+  $('ada-share-link').value = location.href;
+  toast('Workbench bookmark written into the URL hash');
+}
+
+function applyAdaBookmark(decoded) {
+  const { from, to, profile, upgrades } = decoded.state;
+  if (ADA_NODE_IDS.includes(from)) $('ada-from').value = from;
+  if (ADA_NODE_IDS.includes(to)) $('ada-to').value = to;
+  if (profile && ADA_MOBILITY_PROFILES[profile]) $('ada-profile').value = profile;
+  const firstUpgrade = upgrades[0];
+  $('ada-upgrade').value = firstUpgrade && listAdaUpgrades().includes(firstUpgrade) ? firstUpgrade : 'none';
+  runAdaTrip();
+  renderAdaUpgrades();
+}
+
+function showVerifyResult(ok, title, rows) {
+  const box = $('ada-verify-result');
+  box.hidden = false;
+  box.classList.toggle('is-pass', ok);
+  box.classList.toggle('is-fail', !ok);
+  box.replaceChildren();
+  box.append(el('strong', null, title));
+  if (rows?.length) {
+    const list = el('ul');
+    for (const row of rows) list.append(el('li', null, row));
+    box.append(list);
+  }
+}
+
+function verifyPastedBrief() {
+  const text = $('ada-verify-input').value.trim();
+  if (!text) { showVerifyResult(false, 'Paste a signed brief JSON first'); return; }
+  const result = verifyAdaBrief(text);
+  showVerifyResult(result.ok, result.detail, [
+    `SHA-256 ${result.shaOk ? 'matches' : 'MISMATCH'} / FNV-1a ${result.fnvOk ? 'matches' : 'MISMATCH'}`,
+    result.expectedSha256 ? `Expected digest ${result.expectedSha256.slice(0, 16)}...` : 'No digest could be computed',
+  ]);
+}
+
+function replayPastedBrief() {
+  const text = $('ada-verify-input').value.trim();
+  if (!text) { showVerifyResult(false, 'Paste a signed brief JSON first'); return; }
+  const result = replayAdaBrief(text);
+  showVerifyResult(result.ok, result.detail,
+    (result.checks ?? []).slice(0, 8).map((c) => `${c.ok ? 'ok' : 'DIFF'} ${c.key}`));
+}
+
+function runAdaTamperCheck() {
+  const brief = adaBrief();
+  const intact = verifyAdaBrief(brief);
+  const tampered = JSON.parse(adaBriefJson(brief));
+  tampered.networkAudit.upgrades[0].costUsd += 1;
+  const broken = verifyAdaBrief(tampered);
+  const ok = intact.ok && !broken.ok;
+  showVerifyResult(ok, ok ? 'Tamper check passed' : 'Tamper check FAILED', [
+    `Control: the untouched signed brief verifies (${brief.signature.sha256.slice(0, 16)}...).`,
+    `Tamper: one dollar added to a package cost. Verification ${broken.ok ? 'still passed - impossible' : 'rejected the edited payload'}.`,
+  ]);
+}
+
+function runAdaSelfTests() {
+  setText('selftest-count', 'running');
+  const list = $('selftest-list');
+  list.replaceChildren();
+  // Defer one tick so the button press paints before the suite runs.
+  setTimeout(() => {
+    const suite = selfTestSuite();
+    setText('selftest-count', `${suite.passed} / ${suite.total} passed`);
+    for (const check of suite.results) {
+      const li = el('li', check.pass ? 'is-pass' : 'is-fail');
+      li.append(el('span', 'st-mark', check.pass ? 'OK' : 'X'));
+      li.append(el('span', 'st-name', check.name));
+      li.append(el('span', 'st-detail', check.detail));
+      list.append(li);
+    }
+    state.ada.selftest = suite;
+  }, 0);
+}
+
+function initAdaLab() {
+  state.ada = { comparison: null, networks: null, brief: null, briefKey: null, selftest: null };
+  const from = $('ada-from');
+  const to = $('ada-to');
+  for (const node of ADA_NET.nodes) {
+    from.append(el('option', null, node.id));
+    to.append(el('option', null, node.id));
+  }
+  from.value = 'Home';
+  to.value = 'School';
+  const profile = $('ada-profile');
+  for (const id of ADA_PROFILE_ORDER) {
+    const option = el('option', null, ADA_MOBILITY_PROFILES[id].label);
+    option.value = id;
+    profile.append(option);
+  }
+  profile.value = 'ada-wheelchair';
+  const upgrade = $('ada-upgrade');
+  upgrade.append(el('option', null, 'Baseline network'));
+  upgrade.lastChild.value = 'none';
+  for (const id of listAdaUpgrades()) {
+    const option = el('option', null, getAdaUpgrade(id).label);
+    option.value = id;
+    upgrade.append(option);
+  }
+  upgrade.value = 'none';
+  $('ada-run').addEventListener('click', runAdaTrip);
+  from.addEventListener('change', runAdaTrip);
+  to.addEventListener('change', runAdaTrip);
+  profile.addEventListener('change', runAdaTrip);
+  upgrade.addEventListener('change', () => { renderAdaUpgrades(); });
+  $('ada-export-json').addEventListener('click', () => exportAdaBrief('json'));
+  $('ada-export-csv').addEventListener('click', () => exportAdaBrief('csv'));
+  $('ada-export-md').addEventListener('click', () => exportAdaBrief('md'));
+  $('ada-share').addEventListener('click', writeAdaBookmark);
+  $('ada-verify-btn').addEventListener('click', verifyPastedBrief);
+  $('ada-replay-btn').addEventListener('click', replayPastedBrief);
+  $('ada-tamper-btn').addEventListener('click', runAdaTamperCheck);
+  $('selftest-run').addEventListener('click', runAdaSelfTests);
+  runAdaTrip();
+  renderAdaUpgrades();
 }
 
 const VOL_COLORS = ['#0f766e', '#b45309', '#b4462f', '#3b6ea5', '#6d4aa8', '#7a5c1e'];
@@ -699,13 +980,25 @@ async function handleHash() {
   if (hash === lastProcessedHash) return;
   lastProcessedHash = hash;
   const isCard = hash.startsWith('#card=');
+  const isRoute = hash.startsWith('#route=');
   $('volunteer-view-panel').hidden = !isCard;
   if (isCard) {
     $('main-content').querySelectorAll('.panel').forEach((panel) => {
       panel.hidden = true;
       panel.classList.remove('is-active');
     });
-    ['tab-map', 'tab-algo', 'tab-card'].forEach((id) => $(id).setAttribute('aria-selected', 'false'));
+    ['tab-map', 'tab-algo', 'tab-ada', 'tab-card'].forEach((id) => $(id).setAttribute('aria-selected', 'false'));
+  } else if (isRoute) {
+    // Workbench bookmark: decode strictly and land on the ADA tab.
+    const decoded = decodeRoute(hash, { nodeIds: ADA_NODE_IDS });
+    if (decoded.ok) {
+      applyAdaBookmark(decoded);
+      showTab('ada');
+    } else {
+      toast(`Route bookmark ignored: ${decoded.error}`, true);
+      showTab(state.activeTab ?? 'map');
+    }
+    return;
   } else {
     // Leaving the card view restores the planner on the last active tab.
     showTab(state.activeTab ?? 'map');
@@ -746,11 +1039,11 @@ function exitVolunteerView() {
 // ---------------------------------------------------------------------------
 // Tabs
 // ---------------------------------------------------------------------------
-const TAB_ORDER = ['map', 'algo', 'card'];
+const TAB_ORDER = ['map', 'algo', 'ada', 'card'];
 
 function showTab(name) {
   state.activeTab = name;
-  const ids = { map: 'panel-map', algo: 'panel-algo', card: 'panel-card' };
+  const ids = { map: 'panel-map', algo: 'panel-algo', ada: 'panel-ada', card: 'panel-card' };
   for (const [tabName, panelId] of Object.entries(ids)) {
     const active = tabName === name;
     const tab = $(`tab-${tabName}`);
@@ -888,6 +1181,7 @@ function wire() {
 
   $('tab-map').addEventListener('click', () => showTab('map'));
   $('tab-algo').addEventListener('click', () => showTab('algo'));
+  $('tab-ada').addEventListener('click', () => showTab('ada'));
   $('tab-card').addEventListener('click', () => showTab('card'));
   window.addEventListener('hashchange', handleHash);
 }
@@ -918,6 +1212,7 @@ function boot() {
   wire();
   solve();
   initAccessLab();
+  initAdaLab();
   mapViz.resize();
   mapViz.start();
   const offlineChip = $('offline-chip');
@@ -942,6 +1237,12 @@ function boot() {
     view: () => mapViz.getView(),
     selected: () => mapViz.getSelected(),
     describe: (key) => mapViz.describeKey(key),
+    ada: {
+      comparison: () => state.ada.comparison,
+      networks: () => state.ada.networks,
+      brief: () => adaBrief(),
+      selftest: () => state.ada.selftest,
+    },
   };
 }
 

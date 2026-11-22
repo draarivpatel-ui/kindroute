@@ -243,7 +243,7 @@ test('public surface has no em/en dashes, no smooth scroll, valid tab roles', ()
   assert.equal(/scroll-behavior\s*:\s*smooth/.test(css), false);
   const html = read('index.html');
   assert.ok(html.includes('role="tablist"'), 'tab bar must own the tablist role');
-  assert.equal((html.match(/role="tab"/g) ?? []).length, 3);
+  assert.equal((html.match(/role="tab"/g) ?? []).length, 4);
   assert.ok(html.includes('Covered row or column'), 'matrix legend must describe both covered dims');
 });
 

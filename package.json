@@ -13,7 +13,13 @@
     "./crypto-card": "./src/crypto-card.js",
     "./qr-svg": "./src/qr-svg.js",
     "./accessible-routing": "./src/accessible-routing.js",
-    "./route-proof": "./src/route-proof.js"
+    "./route-proof": "./src/route-proof.js",
+    "./sha256": "./src/sha256.js",
+    "./ada-comparator": "./src/ada-comparator.js",
+    "./profile-strip": "./src/profile-strip.js",
+    "./ada-brief": "./src/ada-brief.js",
+    "./routecodec": "./src/routecodec.js",
+    "./selftest": "./src/selftest.js"
   },
   "engines": {
     "node": ">=20"
