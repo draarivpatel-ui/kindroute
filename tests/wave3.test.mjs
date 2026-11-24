@@ -562,6 +562,20 @@ test('nonfinite volunteer speed falls back to the mode default', () => {
   for (const leg of result.routes[0].legs) assert.ok(Number.isFinite(leg.arrivalMinutes));
 });
 
+test('request loads must be positive finite numbers before matching or routing', () => {
+  for (const load of [-2, 0, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => optimizeRoutes([{
+      volunteer: { id: 'v', mode: 'walk', home: { x: 0, y: 0 } },
+      requests: [{ id: 'r', x: 1, y: 0, load }],
+    }]), /load/, `optimizeRoutes accepted load ${String(load)}`);
+    const scenario = {
+      id: 'bad-load', volunteers: [{ id: 'v', skills: [], mode: 'walk', capacity: 1, home: { x: 0, y: 0 } }],
+      requests: [{ id: 'r', description: 'bad', location: { x: 1, y: 0 }, load, urgency: 3, deadline: 60, windowMinutes: 60, readyAt: 0 }],
+    };
+    assert.throws(() => runDispatch(scenario), /load/, `runDispatch accepted load ${String(load)}`);
+  }
+});
+
 test('optimizeRoutes is deterministic even with unfulfilled entries', () => {
   const assignment = [{
     volunteer: { id: 'v', mode: 'walk', home: { x: 0, y: 0 }, maxMinutes: 2 },

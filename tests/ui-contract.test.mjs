@@ -198,6 +198,14 @@ test('repo has no em/en dashes, personal emails or fabricated pilot claims', () 
   assert.doesNotMatch(HTML, /we partnered with|ran a pilot program|conducted a field trial|live deployment with/i);
 });
 
+test('CSS honors reduced-motion users for every transition and animation', () => {
+  assert.match(CSS, /@media \(prefers-reduced-motion: reduce\)/);
+  const block = CSS.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/);
+  assert.ok(block, 'reduced-motion block missing');
+  assert.match(block[1], /transition-duration:\s*0(?:\.01ms)?/);
+  assert.match(block[1], /animation-duration:\s*0(?:\.01ms)?/);
+});
+
 test('CSS declares daylight civic palette and responsive breakpoints at the three check sizes', () => {
   assert.match(CSS, /--paper:\s*#f6f1e8/);
   assert.match(CSS, /--emerald:\s*#0f766e/);

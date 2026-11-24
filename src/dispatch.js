@@ -10,7 +10,7 @@
  */
 
 import { hungarian, expandSlots } from './hungarian.js';
-import { optimizeRoutes, baselineDispatch, compareDispatch, distance, TRAVEL_MODES } from './routing.js';
+import { optimizeRoutes, baselineDispatch, compareDispatch, distance, TRAVEL_MODES, validateRequestLoad } from './routing.js';
 
 const URGENCY_WEIGHT = 6;
 const SKILL_MISMATCH_PENALTY = 40;
@@ -44,7 +44,7 @@ export function buildCostMatrix(volunteers, requests, options = {}) {
       const skills = new Set(volunteer.skills ?? []);
       const skillOk = !request.skillRequired || skills.has(request.skillRequired);
       const skillPenalty = skillOk ? 0 : SKILL_MISMATCH_PENALTY;
-      const load = request.load ?? 1;
+      const load = validateRequestLoad(request);
       const loadOk = load <= config.maxLoad;
       const minutes = travel / config.speed;
       const windowMinutes = request.windowMinutes ?? Math.max(1, request.deadline ?? 480);

@@ -74,6 +74,15 @@ function routeLegs(order, points, depot, speed) {
   return legs;
 }
 
+/** Validate a request's physical load; missing loads default to one unit. */
+export function validateRequestLoad(request) {
+  const load = request?.load ?? 1;
+  if (typeof load !== 'number' || !Number.isFinite(load) || load <= 0) {
+    throw new TypeError(`request ${request?.id ?? '(unnamed)'} has invalid load`);
+  }
+  return load;
+}
+
 /** Normalize a request into a routing point with top-level x/y coordinates. */
 function toPoint(request) {
   if (!request || typeof request !== 'object') throw new TypeError('request must be an object');
@@ -83,6 +92,7 @@ function toPoint(request) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) {
     throw new TypeError(`request ${request.id ?? '(unnamed)'} has invalid coordinates`);
   }
+  validateRequestLoad(request);
   return { ...request, x, y };
 }
 
