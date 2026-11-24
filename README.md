@@ -27,9 +27,9 @@ assets, it also works with the network disconnected.
 npm test
 ```
 
-This runs `node --test tests/*.test.mjs`: **380 tests, 380 pass, 0 fail, 0
+This runs `node --test tests/*.test.mjs`: **382 tests, 382 pass, 0 fail, 0
 skipped**. The engine, crypto and QR suites contribute 42 tests; the UI,
-offline-hygiene, security and video-contract suite contributes 15 more; the
+offline-hygiene, security and video-contract suite contributes 16 more; the
 Wave 1 revamp suite (map bounds, deadline audit, trace matrices, tamper probes,
 UI hierarchy and print contract) contributes 20 more; the Wave 2 regression
 suite (dual-potential trace invariant, maximum zero matching, brute-force
@@ -39,7 +39,7 @@ optimality vs brute force over every simple path, the relaxation ladder,
 unreachable diagnostics, dispatch unfulfilled audits, deterministic
 route-proof exports, workbench barrel and package-export contracts, keyboard
 contracts, invalid-input handling and release-review regressions) contributes
-76 more; the ADA workbench suite (mobility-profile metrics, the five upgrade
+77 more; the ADA workbench suite (mobility-profile metrics, the five upgrade
 packages, idempotence, network-wide audits and the non-worsening invariants)
 contributes 66 more; the integrity suite (FIPS 180-4 SHA-256 vectors, signed
 brief sign/verify/replay, CSV injection safety, bookmark codec hostile cases

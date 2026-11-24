@@ -353,7 +353,14 @@ export function createMapViz(canvas, callbacks = {}) {
       ctx.font = '600 10px -apple-system, Segoe UI, sans-serif';
       // Keep depot names inside the canvas even when the depot hugs an edge.
       const labelX = Math.max(26, Math.min(cssWidth - 26, x));
-      ctx.fillText(volunteer.name ?? volunteer.id, labelX, y - 17);
+      const label = volunteer.name ?? volunteer.id;
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = PALETTE.paper;
+      ctx.strokeText(label, labelX, y - 17);
+      ctx.restore();
+      ctx.fillText(label, labelX, y - 17);
       hits.push({ key, x, y, r: 13, type: 'volunteer', id: volunteer.id });
     });
 

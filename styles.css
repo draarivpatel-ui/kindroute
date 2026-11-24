@@ -188,7 +188,10 @@ button { cursor: pointer; }
 .map-foot { display: flex; justify-content: space-between; gap: 10px; padding-top: 9px; font-size: 11px; color: var(--ink-soft); }
 
 /* ---------- Metrics ---------- */
-.metric-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 1700px) {
+  .metric-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 .metric { border: 1px solid var(--line); border-radius: 9px; padding: 12px; background: #fff; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .metric-hero { background: var(--emerald); border-color: var(--emerald); color: #fff; }
 .metric-hero .metric-label, .metric-hero .metric-note { color: #d7efe9; }
@@ -334,6 +337,15 @@ button { cursor: pointer; }
 .ada-table td { padding: 6px 7px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
 .ada-table th:first-child, .ada-table td:first-child { text-align: left; }
 .ada-table td.profile-name, .ada-table th.profile-name { text-align: left; max-width: 170px; white-space: normal; }
+#ada-upgrades-table { table-layout: fixed; }
+#ada-upgrades-table th, #ada-upgrades-table td { white-space: normal; overflow-wrap: break-word; }
+#ada-upgrades-table th:nth-child(1), #ada-upgrades-table td:nth-child(1) { width: 17%; }
+#ada-upgrades-table th:nth-child(2), #ada-upgrades-table td:nth-child(2) { width: 13%; }
+#ada-upgrades-table th:nth-child(3), #ada-upgrades-table td:nth-child(3) { width: 13%; }
+#ada-upgrades-table th:nth-child(4), #ada-upgrades-table td:nth-child(4) { width: 12%; }
+#ada-upgrades-table th:nth-child(5), #ada-upgrades-table td:nth-child(5) { width: 12%; }
+#ada-upgrades-table th:nth-child(6), #ada-upgrades-table td:nth-child(6) { width: 11%; }
+#ada-upgrades-table th:nth-child(7), #ada-upgrades-table td:nth-child(7) { width: 22%; }
 .ada-table tr.is-selected { background: var(--emerald-tint); }
 .ada-table tr.is-blocked td { background: var(--terra-tint); }
 .status-pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 10px; font-weight: 700; }
@@ -402,6 +414,7 @@ button { cursor: pointer; }
   .link-row { flex-direction: column; }
   .vv-head { flex-direction: column; }
   .footer { flex-direction: column; }
+  #ada-profiles, #ada-upgrades-table { min-width: 720px; }
   .access-edges li { flex-direction: column; gap: 2px; }
   .access-edges .meta { text-align: left; }
   .baseline-card .card-head { flex-direction: column; align-items: stretch; }
