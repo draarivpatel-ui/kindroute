@@ -27,7 +27,7 @@ assets, it also works with the network disconnected.
 npm test
 ```
 
-This runs `node --test tests/*.test.mjs`: **384 tests, 384 pass, 0 fail, 0
+This runs `node --test tests/*.test.mjs`: **385 tests, 385 pass, 0 fail, 0
 skipped**. The engine, crypto and QR suites contribute 42 tests; the UI,
 offline-hygiene, security, video-contract and print-responsive suites contribute 18 more; the
 Wave 1 revamp suite (map bounds, deadline audit, trace matrices, tamper probes,

@@ -22,3 +22,13 @@ test('default print summary is populated from live solve state', () => {
   }
   assert.match(HTML, /<div class="print-sheet" id="print-sheet-doc" hidden><\/div>/);
 });
+
+test('touch targets, mobile tabs and routing arrows meet the rendered craft floor', () => {
+  assert.match(CSS, /button,\s*\ninput:not\(\[type="hidden"\]\),\s*\nselect,\s*\ntextarea,\s*\nsummary \{\s*min-height: 44px;/);
+  assert.match(CSS, /\.stepper button \{ width: 44px; height: 44px;/);
+  assert.match(CSS, /\.zoom-btn \{ width: 44px; height: 44px;/);
+  assert.match(CSS, /\.checkline \{[^}]*min-height: 44px/);
+  assert.match(CSS, /\.order-arrow \{ color: var\(--ink-soft\)/);
+  assert.match(CSS, /\.tabbar \{\s*display: flex; align-items: stretch; flex-wrap: wrap;/);
+  assert.match(CSS, /\.tabbar \{ padding: 0 6px; overflow-x: visible; \}/);
+});
