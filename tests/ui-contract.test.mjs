@@ -209,7 +209,7 @@ test('CSS honors reduced-motion users for every transition and animation', () =>
 test('CSS declares daylight civic palette and responsive breakpoints at the three check sizes', () => {
   assert.match(CSS, /--paper:\s*#f6f1e8/);
   assert.match(CSS, /--emerald:\s*#0f766e/);
-  assert.match(CSS, /--amber:\s*#b45309/);
+  assert.match(CSS, /--amber:\s*#9f4307/);
   assert.match(CSS, /--terra:\s*#b4462f/);
   assert.match(CSS, /@media \(max-width: 1200px\)/);
   assert.match(CSS, /@media \(max-width: 600px\)/);

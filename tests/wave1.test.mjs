@@ -201,15 +201,16 @@ test('html and css never opt into smooth scrolling', () => {
   assert.doesNotMatch(HTML, /scroll-behavior/i);
 });
 
-test('print route sheet escapes the panel cascade via the visibility pattern', () => {
+test('print route sheet is a direct body child that owns the whole printed page', () => {
+  assert.ok(HTML.indexOf('</main>') < HTML.indexOf('id="print-sheet-doc"'), 'sheet must be outside main panels');
   const printStart = CSS.indexOf('@media print');
   assert.ok(printStart !== -1, 'no print block');
   const printBlock = CSS.slice(printStart);
-  assert.match(printBlock, /body \* \{\s*visibility:\s*hidden/);
-  assert.match(printBlock, /#print-sheet-doc,\s*#print-sheet-doc \* \{\s*visibility:\s*visible/);
-  assert.match(printBlock, /display:\s*block\s*!important/);
-  // The old broken pattern must not return: hiding the parent panel kills the sheet.
-  assert.doesNotMatch(printBlock, /\.panel \{ display: none/);
+  assert.match(printBlock, /@page \{ size: letter; margin: 0\.45in; \}/);
+  assert.match(printBlock, /body > \*:not\(#print-sheet-doc\) \{ display: none !important; \}/);
+  assert.match(printBlock, /#print-sheet-doc \{[\s\S]*?display:\s*block\s*!important/);
+  assert.match(printBlock, /break-inside: avoid/);
+  assert.doesNotMatch(printBlock, /visibility:\s*hidden/);
 });
 
 test('surge note is dynamic and zoom controls exist', () => {

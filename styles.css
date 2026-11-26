@@ -9,7 +9,7 @@
   --emerald: #0f766e;
   --emerald-dark: #0b5b55;
   --emerald-tint: #e3f2ee;
-  --amber: #b45309;
+  --amber: #9f4307;
   --amber-tint: #fdf1d9;
   --terra: #b4462f;
   --terra-tint: #fbe9e4;
@@ -96,6 +96,7 @@ button { cursor: pointer; }
 .rail { display: flex; flex-direction: column; gap: 16px; }
 .stage { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .card {
+  min-width: 0;
   background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: 16px;
 }
@@ -117,7 +118,7 @@ button { cursor: pointer; }
 .rail .fineprint { margin-top: 10px; }
 
 /* ---------- Controls ---------- */
-.switch-row { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--amber-tint); border: 1px solid #ecd9b2; border-radius: 9px; position: relative; }
+.switch-row { display: flex; align-items: center; gap: 10px; padding: 10px; min-height: 44px; background: var(--amber-tint); border: 1px solid #ecd9b2; border-radius: 9px; position: relative; cursor: pointer; }
 .switch-row > span:first-child { flex: 1; display: flex; flex-direction: column; }
 .switch-row small { color: var(--ink-soft); font-size: 11px; font-variant-numeric: tabular-nums; }
 .switch-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -159,7 +160,8 @@ button { cursor: pointer; }
 .map-head { align-items: center; }
 .map-head h2 { font-size: 16px; letter-spacing: -.01em; }
 .map-actions { display: flex; align-items: center; gap: 12px; flex: none; }
-.checkline { font-size: 12px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.checkline { font-size: 12px; display: inline-flex; align-items: center; gap: 6px; min-height: 24px; cursor: pointer; }
+.checkline input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--emerald); cursor: pointer; }
 .zoom-cluster { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden; }
 .zoom-btn { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 0; font: 700 14px var(--mono); }
 .zoom-btn + .zoom-btn { border-left: 1px solid var(--line); }
@@ -225,7 +227,7 @@ button { cursor: pointer; }
 .step-description { border-left: 3px solid var(--emerald); padding-left: 10px; margin-bottom: 12px; min-height: 62px; }
 .step-description strong { font-size: 14px; }
 .step-description p { font-size: 12px; color: var(--ink-soft); margin-top: 3px; }
-.matrix-scroll { overflow: auto; max-height: 380px; border: 1px solid var(--line); border-radius: 8px; }
+.matrix-scroll { overflow: auto; min-width: 0; max-height: 380px; border: 1px solid var(--line); border-radius: 8px; }
 .matrix { border-collapse: separate; border-spacing: 2px; font: 11px var(--mono); font-variant-numeric: tabular-nums; }
 .matrix th { position: sticky; top: 0; background: var(--paper-2); color: var(--ink-soft); font-weight: 600; padding: 3px 6px; z-index: 2; }
 .matrix th.rowhead { position: sticky; left: 0; z-index: 3; }
@@ -310,8 +312,8 @@ button { cursor: pointer; }
 .export-cluster .btn { padding: 6px 10px; font-size: 11px; }
 .access-card { margin: 16px auto 0; max-width: 1920px; }
 .access-controls { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
-.access-controls .mini-field { min-width: 140px; flex: none; }
-.access-controls select { border: 1px solid var(--line-strong); border-radius: 7px; background: #fff; padding: 7px 8px; font-size: 12px; }
+.access-controls .mini-field { min-width: 140px; flex: 1 1 140px; max-width: 100%; }
+.access-controls select { width: 100%; max-width: 100%; min-width: 0; border: 1px solid var(--line-strong); border-radius: 7px; background: #fff; padding: 7px 8px; font-size: 12px; }
 .access-status { font-size: 14px; display: block; margin-bottom: 8px; }
 .access-status.is-optimal, .access-status.is-trivial { color: var(--emerald-dark); }
 .access-status.is-relaxed { color: var(--amber); }
@@ -430,20 +432,31 @@ button { cursor: pointer; }
   }
 }
 
-/* ---------- Print: only the route sheet renders ---------- */
+/* ---------- Print: one compact dispatch sheet ---------- */
 @media print {
-  body { background: #fff; }
-  body * { visibility: hidden !important; }
-  #print-sheet-doc, #print-sheet-doc * { visibility: visible !important; }
+  @page { size: letter; margin: 0.45in; }
+  html, body { background: #fff !important; color: #17211d !important; }
+  body > *:not(#print-sheet-doc) { display: none !important; }
   #print-sheet-doc {
     display: block !important;
-    position: absolute;
-    left: 0;
-    top: 0;
     width: 100%;
     padding: 0;
     border: 0;
     box-shadow: none;
+    color: #17211d;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.35;
   }
-  #print-sheet-doc h1 { font-size: 20px; }
+  #print-sheet-doc h1 { margin: 0 0 10pt; font-size: 20pt; line-height: 1.1; letter-spacing: -0.02em; }
+  #print-sheet-doc h2 { margin: 0 0 5pt; font-size: 11pt; }
+  #print-sheet-doc p { margin: 0 0 6pt; color: #3d4c46; }
+  #print-sheet-doc ol { margin: 5pt 0 0 18pt; padding: 0; }
+  #print-sheet-doc li { margin: 0 0 6pt; break-inside: avoid; }
+  #print-sheet-doc .print-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt; margin-top: 8pt; }
+  #print-sheet-doc .print-card { border: 0.8pt solid #aeb9b3; border-radius: 5pt; padding: 8pt 9pt; break-inside: avoid; }
+  #print-sheet-doc dl { display: grid; grid-template-columns: minmax(76pt, .8fr) minmax(0, 1.2fr); gap: 3pt 7pt; margin: 0; }
+  #print-sheet-doc dt { color: #607068; }
+  #print-sheet-doc dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+  #print-sheet-doc .fineprint { margin-top: 8pt; padding-top: 6pt; border-top: 0.8pt solid #aeb9b3; color: #607068; font-size: 8pt; overflow-wrap: anywhere; }
 }

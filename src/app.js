@@ -171,6 +171,7 @@ function updateMetrics() {
     ? `${state.dispatch.optimized.routes.length} optimized routes, ${state.dispatch.optimized.swapTrace.length} accepted 2-opt swaps. Drag to pan, scroll to zoom.`
     : 'No feasible routes in this synthetic model.');
   updateProofHash();
+  renderDefaultPrintSheet();
 }
 
 // ---------------------------------------------------------------------------
@@ -891,6 +892,37 @@ function renderCard(card, sealed) {
   $('dispatch-body').hidden = false;
   $('tamper-result').hidden = true;
   renderPrintSheet(card, sealed);
+}
+
+function renderDefaultPrintSheet() {
+  if (state.sealed) return;
+  const doc = $('print-sheet-doc');
+  if (!doc) return;
+  doc.replaceChildren();
+  doc.append(el('h1', null, 'KindRoute dispatch audit summary'));
+  doc.append(el('p', null, `${state.scenario.name} / synthetic neighborhood model / deterministic offline solve`));
+  const grid = el('div', 'print-grid');
+  const scope = el('div', 'print-card');
+  scope.append(el('h2', null, 'Scope'));
+  scope.append(el('p', null, 'All people, places, requests, costs and accessibility measurements are synthetic teaching fixtures. No real addresses, pilots, accounts or network requests are represented.'));
+  const metrics = el('div', 'print-card');
+  metrics.append(el('h2', null, 'Current solve'));
+  const dl = el('dl');
+  const rows = [
+    ['Distance, optimized / FCFS', $('metric-distance')?.textContent || 'n/a'],
+    ['Median response, optimized / FCFS', $('metric-latency')?.textContent || 'n/a'],
+    ['Late arrivals, optimized / FCFS', $('metric-late')?.textContent || 'n/a'],
+    ['Unfulfilled, optimized / FCFS', $('metric-unfulfilled')?.textContent || 'n/a'],
+    ['Route proof', $('proof-hash')?.textContent || 'n/a'],
+  ];
+  for (const [k, v] of rows) {
+    dl.append(el('dt', null, k));
+    dl.append(el('dd', null, v));
+  }
+  metrics.append(dl);
+  grid.append(scope, metrics);
+  doc.append(grid);
+  doc.append(el('p', 'fineprint', 'Select a volunteer in the planner before printing to replace this summary with a sealed route sheet.'));
 }
 
 function renderPrintSheet(card, sealed) {
