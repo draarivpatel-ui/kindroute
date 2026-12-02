@@ -6,7 +6,7 @@ zero backend, zero network requests at runtime. Every preset, request and
 volunteer in the browser demo is a **synthetic neighborhood model**: no real
 addresses, no community-organization pilots and no field trials are claimed.
 
-**Live demo:** [https://aariv.me/kindroute/](https://aariv.me/kindroute/)
+**Live demo:** [https://aariv.xyz/kindroute/](https://aariv.xyz/kindroute/)
 
 ## Run the app
 
