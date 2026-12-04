@@ -25,6 +25,19 @@ const APP = read('src/app.js');
 const MAP = read('src/map-viz.js');
 const SW = read('sw.js');
 
+function withoutApprovedSocialUrls(source) {
+  const baseUrl = 'https://aariv.xyz/kindroute/';
+  const imageUrl = `${baseUrl}docs/og-preview.png`;
+  return source.replace(/<meta\b[^>]*>/g, (tag) => {
+    let cleaned = tag;
+    if (tag.includes('property="og:url"')) cleaned = cleaned.split(`content="${baseUrl}"`).join('content=""');
+    if (tag.includes('property="og:image"') || tag.includes('name="twitter:image"')) {
+      cleaned = cleaned.split(`content="${imageUrl}"`).join('content=""');
+    }
+    return cleaned;
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Required UI contract: selectors used by app.js and video steps.json
 // ---------------------------------------------------------------------------
@@ -170,11 +183,12 @@ test('QR renderer emits numeric paths with fixed escaped color constants', () =>
 test('no external CDN, font, map tile or analytics URLs in shipped app files', () => {
   const files = { 'index.html': HTML, 'styles.css': CSS, 'src/app.js': APP, 'src/map-viz.js': MAP, 'sw.js': SW };
   for (const [name, source] of Object.entries(files)) {
-    assert.doesNotMatch(source, /https?:\/\/(?!www\.w3\.org)/, `${name} contains an external URL`);
+    const audited = withoutApprovedSocialUrls(source);
+    assert.doesNotMatch(audited, /https?:\/\/(?!www\.w3\.org)/, `${name} contains an external URL`);
     assert.doesNotMatch(source, /fonts\.googleapis|tile\.openstreetmap|unpkg|jsdelivr|cdnjs|gtag|googletagmanager/i, `${name} references an external service`);
     assert.doesNotMatch(source, /@import\s+url/, `${name} imports a remote stylesheet`);
   }
-  // The only absolute URL is the SVG XML namespace, which is never fetched.
+  // Apart from approved social-card metadata, the only absolute URL is the SVG XML namespace, which is never fetched.
   assert.doesNotMatch(CSS, /url\(/);
 });
 
